@@ -65,6 +65,11 @@ h1 {
 }
 .views button + button { border-left: 0; }
 
+.account { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; }
+.account button { min-height: 36px; padding: 4px 12px; background: #fff; border: 2px solid var(--ink); border-radius: 4px; font-weight: 700; }
+.account button:disabled { cursor: default; opacity: .6; }
+.unofficial { margin-top: 28px; font-size: 14px; }
+
 .filters, .by { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .by { align-items: center; }
 .filters button, .by button, #undo, .go { background: #fff; border: 2px solid var(--ink); border-radius: 4px; }

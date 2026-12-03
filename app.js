@@ -1,7 +1,7 @@
 "use strict";
 
 (() => {
-  const { cheats, ranks, path, includes, alsoTicks, scene, banner } = window.GTA6;
+  const { cheats, ranks, path, includes, alsoTicks, scene, banner, sync } = window.GTA6;
 
   const CATEGORIES = [
     ["Player", "Player", "#1667a8"],
@@ -54,6 +54,14 @@
 
   const favourites = load("gta6-favourites");
   const unlocked = load("gta6-unlocked");
+  const sets = { favourites, unlocked };
+  let listener = () => {};
+
+  // Every change made here is stored on the device first, then passed on.
+  function keep(field, changed) {
+    save(`gta6-${field}`, sets[field]);
+    listener(field, changed);
+  }
 
   const filters = [
     { id: "all", label: "All", test: () => true },
@@ -150,7 +158,7 @@
     } else {
       unlocked.delete(id);
     }
-    save("gta6-unlocked", unlocked);
+    keep("unlocked", sync.changes(before, unlocked));
     update(box);
   }
 
@@ -161,7 +169,7 @@
     star.addEventListener("click", () => {
       if (favourites.has(cheat.id)) favourites.delete(cheat.id);
       else favourites.add(cheat.id);
-      save("gta6-favourites", favourites);
+      keep("favourites", { [cheat.id]: favourites.has(cheat.id) });
       said = "";
       update(star);
     });
@@ -279,9 +287,10 @@
   }
 
   undo.addEventListener("click", () => {
+    const changed = sync.changes(unlocked, before);
     unlocked.clear();
     for (const id of before) unlocked.add(id);
-    save("gta6-unlocked", unlocked);
+    keep("unlocked", changed);
     before = null;
     said = " The last tick was undone.";
     update();
@@ -350,6 +359,22 @@
       target.focus();
     }
   }
+
+  window.GTA6.progress = {
+    all: () => sets,
+    listen: (next) => { listener = next; },
+    // The ids another device saved replace this device's.
+    replace(field, ids) {
+      if (!Object.keys(sync.changes(sets[field], ids)).length) return;
+      sets[field].clear();
+      for (const id of ids) sets[field].add(id);
+      save(`gta6-${field}`, sets[field]);
+      // Undo would take back what the other device did along with the last press.
+      if (field === "unlocked") before = null;
+      said = "";
+      update();
+    },
+  };
 
   document.getElementById("lead").prepend(banner());
   document.getElementById("views").hidden = false;

@@ -25,6 +25,12 @@
       <button type="button" data-view="path">Unlock path</button>
       <button type="button" data-view="cheats">Cheat list</button>
     </div>
+    <div class="account" id="account" hidden>
+      <p id="account-line" role="status"></p>
+      <button type="button" id="sign-in" hidden>Sign in to save</button>
+      <button type="button" id="sign-out" hidden>Sign out</button>
+      <button type="button" id="delete-saved" hidden>Delete my saved progress</button>
+    </div>
     <div class="filters" id="filters" role="group" aria-label="Filter cheats" hidden></div>
     <div class="by" id="by" role="group" aria-label="Rank the cheats by" hidden><span>Best first by:</span></div>
     <div class="state">
@@ -34,12 +40,16 @@
     <nav class="route" id="route" aria-label="Stops"></nav>
     <ol class="path" id="path"></ol>
     <ul class="cheats" id="cheats" hidden></ul>
+    <footer class="unofficial">Unofficial fan page, not linked to Rockstar Games.</footer>
   </div>
 </main>
 <script src="codes.js"></script>
 <script src="ranks.js"></script>
 <script src="path.js"></script>
 <script src="scenes.js"></script>
+<script src="sync.js"></script>
+<script src="config.js"></script>
 <script src="app.js"></script>
+<script src="account.js"></script>
 </body>
 </html>

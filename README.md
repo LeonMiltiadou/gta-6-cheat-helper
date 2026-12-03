@@ -1,0 +1,23 @@
+# GTA 6 cheat codes
+
+An unofficial fan page, not linked to Rockstar Games. Open `index.html` from disk and it
+works with no install or network. Published on Firebase, it also offers Google sign-in,
+which saves stars and ticks.
+
+## Tests
+
+`npm test` runs every test. It needs the Firebase tool and Java, because the access rules
+are tested against the local database emulator. No sign-in or project is used.
+
+## Trying sign-in locally
+
+    node site.js
+    firebase emulators:start --only auth,firestore,hosting --project demo-gta6
+
+Then open `http://127.0.0.1:5055/?emulator`.
+
+## Publishing
+
+`firebase deploy --only hosting,firestore:rules --project <project id>` publishes the page
+and the access rules. `config.js` names the same project. Stay on the free Spark plan and
+link no billing account.
