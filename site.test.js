@@ -1,6 +1,6 @@
 // Intent: the accepted plans for publishing and for helping search engines. Only the page's
 // own files go public; the two published pages hold every cheat for readers that run no
-// scripts; each page has its own title and names its web.app address as the main one.
+// scripts; each page has its own title and names the page's address as the main one.
 "use strict";
 
 const test = require("node:test");
@@ -52,8 +52,8 @@ test("writes every cheat's name and challenge into the unlock path page", () => 
   }
 });
 
-test("gives each page its own title and description, and its web.app address as the main one", () => {
-  const origin = "https://cheat-postcards-becd.web.app";
+test("gives each page its own title and description, and the page's address as the main one", () => {
+  const origin = "https://gta6-cheats.leonm.co.uk";
   const wanted = [
     ["index.html", "How to unlock all 61 GTA 6 cheats", `${origin}/`],
     ["cheat-codes.html", "GTA 6 cheat codes: all 61 for PS5 and Xbox", `${origin}/cheat-codes`],

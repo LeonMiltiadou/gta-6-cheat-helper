@@ -7,7 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
-const ORIGIN = "https://cheat-postcards-becd.web.app";
+const ORIGIN = "https://gta6-cheats.leonm.co.uk";
 const SHARE = "share.png";
 
 const here = (file) => path.join(__dirname, file);

@@ -28,7 +28,9 @@ Search Console ownership file (`google….html`) kept beside it.
 the project named in `.firebaserc`; `config.js` names the same one. Stay on the free Spark
 plan and link no billing account.
 
-`authDomain` in `config.js` is the page's own address, so that Google's sign-in window names
-it. The project's Google sign-in web client has to list
-`https://cheat-postcards-becd.web.app/__/auth/handler` among its authorized redirect URIs,
-beside the `firebaseapp.com` one, before such a page is published.
+`authDomain` in `config.js` is the page's own address, `gta6-cheats.leonm.co.uk`, so sign-in
+returns through that address. Google's window names the registered domain, `leonm.co.uk`, rather
+than the free address. The free address `cheat-postcards-becd.web.app` still opens the same files. The project's Google sign-in web client has to list
+`https://gta6-cheats.leonm.co.uk/__/auth/handler` among its authorized redirect URIs, beside
+`https://cheat-postcards-becd.web.app/__/auth/handler` and the `firebaseapp.com` one, before
+such a page is published.
