@@ -23,20 +23,37 @@
       return { uid, saved: false, pending };
     },
     // A signed-out device remembers whose account it last saved to. Changes made from then
-    // on collect in "since", apart from what that account has not confirmed.
-    away(account) {
-      return { ...account, since: account.since ?? none() };
+    // on collect in "since", apart from what that account has not confirmed. "had" is what
+    // the device showed at the sign-out: all that is left of it if the account is deleted.
+    away(account, device) {
+      if (account.since) return account;
+      const had = device && Object.fromEntries(FIELDS.map((field) => [field, [...device[field]]]));
+      return { ...account, since: none(), had };
     },
     // The same person carries on with what changed since. Anyone else gets what was ticked
     // since the sign-out, never the earlier person's ticks. What the earlier person had not
-    // saved waits in "others" until they return, because it is stored nowhere else.
-    back(account, uid, alsoTicks) {
+    // saved waits in "others" until they return, because it is stored nowhere else; so does
+    // everything of an account that ended without this device asking ("lost").
+    // A person is known by their Google account id too: a deleted account that signs in
+    // again gets a new Firebase id.
+    back(account, uid, alsoTicks, google) {
       const { since = none(), others, ...earlier } = account;
       const waitingFor = { ...others };
-      const same = earlier.uid === uid;
-      if (!same && this.waiting(earlier)) waitingFor[earlier.uid] = earlier;
-      const next = same ? earlier : waitingFor[uid] ?? { uid, saved: false, pending: none() };
-      delete waitingFor[uid];
+      const theirs = (kept) => kept.uid === uid || Boolean(google) && kept.google === google;
+      const same = theirs(earlier);
+      if (!same && (earlier.lost || this.waiting(earlier))) waitingFor[earlier.uid] = earlier;
+      const key = same ? undefined : Object.keys(waitingFor).find((id) => theirs(waitingFor[id]));
+      const { had, lost, ...found } = same ? earlier : waitingFor[key] ?? { uid, saved: false, pending: none() };
+      delete waitingFor[key];
+      // The old record went with the old account, so the new one starts from all it held.
+      const next = found.uid === uid ? found : {
+        uid,
+        saved: false,
+        pending: Object.fromEntries(FIELDS.map((field) => [field, Object.fromEntries([
+          ...had?.[field] ?? [],
+          ...Object.keys(found.pending[field]).filter((id) => found.pending[field][id]),
+        ].map((id) => [id, true]))])),
+      };
       const pending = {};
       for (const field of FIELDS) {
         let changed = since[field];
@@ -50,7 +67,13 @@
         }
         pending[field] = { ...next.pending[field], ...changed };
       }
-      return { ...next, pending, others: waitingFor };
+      return { ...next, google: google ?? next.google, pending, others: waitingFor };
+    },
+    // After "clear this device" nobody's ticks are on it, but what other people have not
+    // saved is still stored nowhere else.
+    cleared(account) {
+      if (!Object.keys(account?.others ?? {}).length) return null;
+      return { uid: null, saved: false, pending: none(), since: none(), others: account.others };
     },
     // What the device shows: the saved ids, with the pending changes on top.
     overlay(saved, pending) {
@@ -70,6 +93,9 @@
       }
       return left;
     },
-    waiting: (account) => FIELDS.some((field) => Object.keys(account.pending[field]).length),
+    count: (account) => FIELDS.reduce((sum, field) => sum + Object.keys(account.pending[field]).length, 0),
+    waiting(account) {
+      return this.count(account) > 0;
+    },
   };
 })();

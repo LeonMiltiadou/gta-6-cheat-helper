@@ -379,19 +379,33 @@
     }
   }
 
+  // Ids that changed somewhere other than this tab take over from what it shows.
+  function adopt(field, ids) {
+    if (!Object.keys(sync.changes(sets[field], ids)).length) return false;
+    sets[field].clear();
+    for (const id of ids) sets[field].add(id);
+    // Undo would take back what happened elsewhere along with the last press.
+    if (field === "unlocked") before = null;
+    said = "";
+    update();
+    return true;
+  }
+
+  // Without this the next press here would store over what another open tab ticked.
+  window.addEventListener("storage", (event) => {
+    for (const field of sync.FIELDS) {
+      const key = `gta6-${field}`;
+      // A null key means the other tab emptied storage.
+      if (event.key === key || event.key === null) adopt(field, load(key));
+    }
+  });
+
   window.GTA6.progress = {
     all: () => sets,
     listen: (next) => { listener = next; },
-    // The ids another device saved replace this device's.
+    // The ids an account holds replace this device's.
     replace(field, ids) {
-      if (!Object.keys(sync.changes(sets[field], ids)).length) return;
-      sets[field].clear();
-      for (const id of ids) sets[field].add(id);
-      save(`gta6-${field}`, sets[field]);
-      // Undo would take back what the other device did along with the last press.
-      if (field === "unlocked") before = null;
-      said = "";
-      update();
+      if (adopt(field, ids)) save(`gta6-${field}`, sets[field]);
     },
   };
 

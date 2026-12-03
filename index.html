@@ -10,7 +10,20 @@
 </head>
 <body>
 <main>
-  <header class="lead" id="lead"><h1>GTA 6 cheat codes</h1></header>
+  <header class="lead" id="lead">
+    <h1>GTA 6 cheat codes</h1>
+    <div class="me" id="me" hidden>
+      <button type="button" class="btn" id="sign-in" aria-haspopup="dialog" hidden>Sign in</button>
+      <button type="button" class="chip" id="chip" aria-controls="menu" aria-expanded="false" hidden><span class="initial" data-initial></span><span class="alert" id="chip-alert" aria-hidden="true" hidden>!</span></button>
+      <div class="menu" id="menu" hidden>
+        <div class="who"><span class="initial" data-initial aria-hidden="true"></span><p><b data-name></b><br><span class="small" data-mail></span></p></div>
+        <p data-state></p>
+        <button type="button" id="open-account" aria-haspopup="dialog">Account</button>
+        <button type="button" id="switch">Switch account</button>
+        <button type="button" id="sign-out">Sign out</button>
+      </div>
+    </div>
+  </header>
 
   <div class="wrap">
     <section class="how" aria-label="How to enter a code">
@@ -25,13 +38,6 @@
       <a data-view="path" href="/">Unlock path</a>
       <a data-view="cheats" href="/cheat-codes">Cheat list</a>
     </div>
-    <div class="account" id="account" hidden>
-      <p id="account-line" role="status"></p>
-      <button type="button" id="sign-in" hidden>Sign in to save</button>
-      <button type="button" id="sign-out" hidden>Sign out</button>
-      <button type="button" id="delete-saved" hidden>Delete my saved progress</button>
-      <p class="email-note" id="email-note" hidden>Signing in also leaves your email address with Firebase, the Google service this page uses.</p>
-    </div>
     <div class="filters" id="filters" role="group" aria-label="Filter cheats" hidden></div>
     <div class="by" id="by" role="group" aria-label="Rank the cheats by" hidden><span>Best first by:</span></div>
     <div class="state">
@@ -44,6 +50,42 @@
     <footer class="unofficial">Unofficial fan page, not linked to Rockstar Games.</footer>
   </div>
 </main>
+<div role="status"><div class="note" id="note" hidden><span id="note-words"></span><button type="button" id="note-close" aria-label="Close this message">×</button></div></div>
+<dialog class="box" id="sign-in-box" aria-labelledby="sign-in-title">
+  <h2 id="sign-in-title">Sign in</h2>
+  <p>Your stars and ticks follow you to every device you use.</p>
+  <button type="button" class="google" id="google"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>Continue with Google</button>
+  <p class="trouble" id="sign-in-trouble" role="alert"></p>
+  <p class="small">Firebase, the Google service this page uses, keeps your name, email address and a link to your Google picture until you delete your account.</p>
+  <button type="button" class="x" data-close aria-label="Close">×</button>
+</dialog>
+<dialog class="box" id="account-box" aria-labelledby="account-title">
+  <h2 id="account-title">Account</h2>
+  <div class="who"><span class="initial" data-initial aria-hidden="true"></span><p><b data-name></b><br><span class="small" data-mail></span><br><span class="small">Signed in with Google</span></p></div>
+  <p><b id="unlocked-count"></b> unlocked. <span data-state></span></p>
+  <div class="part">
+    <h3>On a shared computer?</h3>
+    <p class="small">Signing out leaves your ticks on this device. This also clears them here and keeps them in your account.</p>
+    <button type="button" class="btn" id="clear" aria-describedby="clear-waits">Sign out and clear this device</button>
+    <p class="small trouble" id="clear-waits"></p>
+  </div>
+  <div class="part">
+    <h3>Delete account</h3>
+    <p class="small">Removes your saved stars and ticks, name and email address.</p>
+    <button type="button" class="btn risky" id="delete-account" aria-haspopup="dialog">Delete account</button>
+  </div>
+  <button type="button" class="x" data-close aria-label="Close">×</button>
+</dialog>
+<dialog class="box" id="delete-box" aria-labelledby="delete-title">
+  <h2 id="delete-title">Delete your account?</h2>
+  <p>This deletes the stars and ticks saved for <b data-mail></b>, and your name and email address. It cannot be undone.</p>
+  <p>Ticks on this device stay. Google asks you to confirm it is you. Firebase clears its backups within 180 days.</p>
+  <p class="trouble" id="delete-trouble" role="alert"></p>
+  <div class="row">
+    <button type="button" class="btn" data-close>Keep my account</button>
+    <button type="button" class="btn danger" id="confirm-delete">Delete account</button>
+  </div>
+</dialog>
 <script src="codes.js"></script>
 <script src="pages.js"></script>
 <script src="ranks.js"></script>
