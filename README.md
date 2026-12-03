@@ -18,6 +18,6 @@ Then open `http://127.0.0.1:5055/?emulator`.
 
 ## Publishing
 
-`firebase deploy --only hosting,firestore:rules --project <project id>` publishes the page
-and the access rules. `config.js` names the same project. Stay on the free Spark plan and
-link no billing account.
+`firebase deploy --only hosting,firestore:rules` publishes the page and the access rules to
+the project named in `.firebaserc`; `config.js` names the same one. Stay on the free Spark
+plan and link no billing account.
