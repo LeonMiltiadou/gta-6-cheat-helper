@@ -246,7 +246,10 @@
 
   signIn.addEventListener("click", () => {
     note = "";
-    firebase.signInWithPopup(firebase.auth, new firebase.GoogleAuthProvider()).catch((error) => {
+    const google = new firebase.GoogleAuthProvider();
+    // Without this a shared device goes straight back into the last account used.
+    google.setCustomParameters({ prompt: "select_account" });
+    firebase.signInWithPopup(firebase.auth, google).catch((error) => {
       if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(error.code)) return;
       note = error.code === "auth/popup-blocked"
         ? `Your browser blocked the sign-in window. Allow pop-ups and try again. ${KEPT}`
