@@ -71,7 +71,7 @@
     if (!firebase && !loadFailed) return;
     const account = read();
     const waiting = Boolean(account && sync.waiting(account));
-    const unsettled = Boolean(user) && (waiting || !current);
+    const unsettled = Boolean(user) && (waiting || !current || deleting);
     if (!unsettled) {
       clearTimeout(slowTimer);
       slowTimer = null;
@@ -89,6 +89,9 @@
       text = note || KEPT;
     } else if (deleting) {
       text = stuck ? "Signed in. Your saved progress is not deleted yet." : "Signed in. Deleting your saved progress.";
+    } else if (user && note) {
+      // What became of a deletion outranks the usual account line.
+      text = note;
     } else if (waiting && stuck) {
       text = "Signed in. Not saved to your account yet; your ticks are saved on this device.";
     } else if (stuck) {
@@ -96,7 +99,7 @@
     } else if (unsettled) {
       text = "Signed in. Saving to your account.";
     } else {
-      text = note || "Signed in. Progress is saved to your account.";
+      text = "Signed in. Progress is saved to your account.";
     }
     // Rewriting the same words would make a screen reader say them again.
     if (line.textContent !== text) line.textContent = text;
@@ -282,7 +285,7 @@
     });
   });
 
-  window.addEventListener("online", () => { refused = false; send(); render(); });
+  window.addEventListener("online", () => { note = ""; refused = false; send(); render(); });
   window.addEventListener("offline", () => render());
 
   async function load() {
