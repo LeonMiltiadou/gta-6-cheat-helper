@@ -1,6 +1,7 @@
 # GTA 6 cheat codes
 
 An unofficial fan page, not linked to Rockstar Games. It is under the MIT license.
+The source is at https://github.com/LeonMiltiadou/gta-6-cheat-helper.
 Open `index.html` from disk and it works with no install or network. Published on Firebase, it also has a Sign in button:
 signing in with Google saves stars and ticks, and the account menu switches accounts, signs
 out, clears a shared device or deletes the account. The sign-in code is fetched only when
