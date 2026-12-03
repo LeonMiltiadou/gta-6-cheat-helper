@@ -43,8 +43,7 @@
   function write(account) {
     held = account;
     try {
-      if (account) localStorage.setItem(KEY, JSON.stringify(account));
-      else localStorage.removeItem(KEY);
+      localStorage.setItem(KEY, JSON.stringify(account));
     } catch {
       unwritable = true;
     }
@@ -230,7 +229,7 @@
         write(resumed);
         // Someone else's ticks leave the screen before this person's saved ones arrive.
         if (account.uid !== user.uid) {
-          for (const field of sync.FIELDS) progress.replace(field, new Set(Object.keys(resumed.pending[field])));
+          for (const field of sync.FIELDS) progress.replace(field, sync.overlay([], resumed.pending[field]));
         }
       }
       listen();
