@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>GTA 6 cheat codes</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>GTA 6 cheat codes</h1>
+    <p class="muted" id="checked"></p>
+  </header>
+
+  <label for="search" class="hidden-text">Search cheats</label>
+  <input type="search" id="search" placeholder="Search by name, effect or challenge" autocomplete="off">
+
+  <div class="filters" id="filters" role="group" aria-label="Filter cheats"></div>
+
+  <section class="panel how" aria-label="How to enter a code">
+    <p>To enter a code: D-pad Up for the phone, hold L1 (LB), press R1 (RB), then the arrows. PS5 and Xbox use the same arrows.</p>
+    <p class="muted">Finish the story and the cheat's own challenge first. Using a cheat stops saving, trophies and achievements until you quit and reload.</p>
+  </section>
+
+  <p class="panel warning" id="storage-warning" role="alert" hidden>This browser will not keep your favourites and unlocked ticks. They will be lost when you close or reload the page.</p>
+
+  <p class="muted" id="status" role="status"></p>
+  <ul class="cheats" id="cheats"></ul>
+  <noscript><p class="panel warning">This page needs JavaScript to list the cheats.</p></noscript>
+</main>
+<script src="codes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
