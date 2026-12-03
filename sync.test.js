@@ -1,6 +1,8 @@
 // Intent: the accepted plan for sign-in. Each change is saved on its own so two devices do
 // not overwrite each other, and the first sign-in on a device adds its ticks to the saved ones.
-// After a sign-out the device remembers whose ticks it holds, so accounts do not mix.
+// After a sign-out the device remembers whose ticks it holds, so accounts do not mix, and what
+// one person had not saved waits for them. A tick carried to another account brings the
+// cheats it includes, as the accepted plan's tick rule says.
 "use strict";
 
 const test = require("node:test");
@@ -10,8 +12,10 @@ const nodePath = require("node:path");
 const vm = require("node:vm");
 
 const context = vm.createContext({ window: { GTA6: {} } });
-vm.runInContext(fs.readFileSync(nodePath.join(__dirname, "sync.js"), "utf8"), context);
-const { sync } = context.window.GTA6;
+for (const file of ["path.js", "sync.js"]) {
+  vm.runInContext(fs.readFileSync(nodePath.join(__dirname, file), "utf8"), context);
+}
+const { sync, alsoTicks } = context.window.GTA6;
 // Values from the vm context have other prototypes, which deepEqual rejects.
 const here = (value) => JSON.parse(JSON.stringify(value));
 const sorted = (ids) => [...ids].sort();
@@ -42,17 +46,33 @@ test("a change made while a save was on its way stays pending", () => {
   assert.deepEqual(here(sync.settle(now, sent)), { favourites: { drunk: true }, unlocked: { "max-ammo": false } });
 });
 
-test("after a sign-out, only the same person gets the earlier ticks back into their account", () => {
-  const sam = { uid: "sam", saved: true, pending: { favourites: {}, unlocked: { fisheye: true } } };
-  const away = sync.away(sam);
-  // Signed out, one cheat is ticked and another unticked.
-  for (const changed of [away.pending, away.since]) Object.assign(changed.unlocked, { drunk: true, "max-ammo": false });
+// Sam signs out with one tick the account has not confirmed, then ticks and unticks.
+const signedOut = () => {
+  const away = sync.away({ uid: "sam", saved: true, pending: { favourites: {}, unlocked: { fisheye: true } } });
+  Object.assign(away.since.unlocked, { drunk: true, "cycle-weather": false });
+  return away;
+};
 
-  const same = sync.back(away, "sam");
+test("after a sign-out, the same person sends what is unsaved and what changed since", () => {
+  const same = sync.back(signedOut(), "sam", alsoTicks);
   assert.equal(same.saved, true);
-  assert.deepEqual(here(same.pending.unlocked), { fisheye: true, drunk: true, "max-ammo": false });
+  assert.deepEqual(here(same.pending.unlocked), { fisheye: true, drunk: true, "cycle-weather": false });
+});
 
-  const other = sync.back(away, "alex");
+test("someone else gets the ticks made since, with the cheats they include", () => {
+  const other = sync.back(signedOut(), "alex", alsoTicks);
   assert.equal(other.saved, false);
-  assert.deepEqual(here(other.pending.unlocked), { drunk: true });
+  // Drunk includes the story cheats, less the one unticked since the sign-out.
+  assert.deepEqual(sorted(Object.keys(other.pending.unlocked)),
+    ["250-000", "attack-force", "drunk", "unlimited-focus"]);
+  assert.ok(Object.values(other.pending.unlocked).every((wanted) => wanted === true));
+});
+
+test("what one person had not saved waits while someone else uses the device", () => {
+  const other = sync.back(signedOut(), "alex", alsoTicks);
+  // Alex's changes are saved, then Alex signs out and Sam returns.
+  other.pending = sync.settle(other.pending, other.pending);
+  const sam = sync.back(sync.away(other), "sam", alsoTicks);
+  assert.equal(sam.saved, true);
+  assert.deepEqual(here(sam.pending.unlocked), { fisheye: true });
 });

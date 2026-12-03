@@ -4,6 +4,7 @@
 // that the account has not confirmed is "pending": an id mapped to whether it should be in.
 (() => {
   const FIELDS = ["favourites", "unlocked"];
+  const none = () => Object.fromEntries(FIELDS.map((field) => [field, {}]));
 
   window.GTA6.sync = {
     FIELDS,
@@ -21,20 +22,35 @@
       }
       return { uid, saved: false, pending };
     },
-    // A signed-out device remembers whose account it last saved to, and in "since" what
-    // has changed after the sign-out.
+    // A signed-out device remembers whose account it last saved to. Changes made from then
+    // on collect in "since", apart from what that account has not confirmed.
     away(account) {
-      const since = account.since ?? Object.fromEntries(FIELDS.map((field) => [field, {}]));
-      return { ...account, since };
+      return { ...account, since: account.since ?? none() };
     },
-    // The same person carries on and sends only what changed. Anyone else gets what was
-    // ticked since the sign-out, never the earlier person's ticks.
-    back(account, uid) {
-      const { since, ...same } = account;
-      if (account.uid === uid) return same;
-      const ticked = FIELDS.map((field) =>
-        [field, Object.keys(since?.[field] ?? {}).filter((id) => since[field][id])]);
-      return this.first(uid, Object.fromEntries(ticked));
+    // The same person carries on with what changed since. Anyone else gets what was ticked
+    // since the sign-out, never the earlier person's ticks. What the earlier person had not
+    // saved waits in "others" until they return, because it is stored nowhere else.
+    back(account, uid, alsoTicks) {
+      const { since = none(), others, ...earlier } = account;
+      const waitingFor = { ...others };
+      const same = earlier.uid === uid;
+      if (!same && this.waiting(earlier)) waitingFor[earlier.uid] = earlier;
+      const next = same ? earlier : waitingFor[uid] ?? { uid, saved: false, pending: none() };
+      delete waitingFor[uid];
+      const pending = {};
+      for (const field of FIELDS) {
+        let changed = since[field];
+        if (!same) {
+          const ticked = Object.keys(changed).filter((id) => changed[id]);
+          // This device already showed some of the cheats a tick includes, so the press
+          // did not list them; another account may not have them.
+          const included = field === "unlocked"
+            ? ticked.flatMap(alsoTicks).filter((id) => changed[id] !== false) : [];
+          changed = Object.fromEntries([...ticked, ...included].map((id) => [id, true]));
+        }
+        pending[field] = { ...next.pending[field], ...changed };
+      }
+      return { ...next, pending, others: waitingFor };
     },
     // What the device shows: the saved ids, with the pending changes on top.
     overlay(saved, pending) {

@@ -127,7 +127,7 @@
   }
 
   // With the record gone, the device's ticks are still this person's, none of them saved.
-  const unsaved = () => sync.first(user.uid, progress.all());
+  const unsaved = () => ({ ...sync.first(user.uid, progress.all()), others: read()?.others });
 
   function leave(account) {
     write(sync.away(account));
@@ -226,7 +226,7 @@
       if (!account) {
         write(sync.first(user.uid, progress.all()));
       } else {
-        const resumed = sync.back(account, user.uid);
+        const resumed = sync.back(account, user.uid, window.GTA6.alsoTicks);
         write(resumed);
         // Someone else's ticks leave the screen before this person's saved ones arrive.
         if (account.uid !== user.uid) {
@@ -243,8 +243,7 @@
     note = "";
     const account = read();
     if (account) {
-      Object.assign(account.pending[field], changed);
-      if (account.since) Object.assign(account.since[field], changed);
+      Object.assign((account.since ?? account.pending)[field], changed);
       write(account);
       send();
     }
