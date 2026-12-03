@@ -33,7 +33,8 @@
     // The same person carries on with what changed since. Anyone else gets what was ticked
     // since the sign-out, never the earlier person's ticks. What the earlier person had not
     // saved waits in "others" until they return, because it is stored nowhere else; so does
-    // everything of an account that ended without this device asking ("lost").
+    // everything of an account marked "lost": its saved record was deleted, from this device
+    // or elsewhere, or its sign-in ended unasked and may have been.
     // A person is known by their Google account id too: a deleted account that signs in
     // again gets a new Firebase id.
     back(account, uid, alsoTicks, google) {

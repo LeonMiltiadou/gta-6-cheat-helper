@@ -98,7 +98,7 @@ h1 {
 .who p { min-width: 0; overflow-wrap: anywhere; }
 .menu .who { padding: 14px 16px; border-bottom: 2px dashed var(--red); }
 .small { font-size: 14px; font-weight: 400; }
-.box { width: min(430px, calc(100% - 40px)); max-height: calc(100% - 84px); margin: 64px auto auto; padding: 24px; background: var(--cream); color: var(--ink); border: 2px solid var(--ink); }
+.box { width: min(430px, calc(100% - 40px)); max-height: calc(100% - 84px); margin: 64px auto auto; padding: 24px; background: var(--cream); color: var(--ink); border: 2px solid var(--ink); overflow-wrap: anywhere; }
 .box[open] { display: grid; gap: 14px; }
 .box::backdrop { background: #2d1238b3; }
 .box h2 { padding-right: 44px; font-size: 28px; line-height: 1.1; }
