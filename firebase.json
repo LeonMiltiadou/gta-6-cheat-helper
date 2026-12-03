@@ -3,7 +3,10 @@
     "public": ".site",
     "predeploy": "node site.js",
     "trailingSlash": false,
-    "redirects": [{ "source": "/cheat-codes.html", "destination": "/cheat-codes", "type": 301 }],
+    "redirects": [
+      { "source": "/cheat-codes.html", "destination": "/cheat-codes", "type": 301 },
+      { "source": "/cheat-codes/", "destination": "/cheat-codes", "type": 301 }
+    ],
     "rewrites": [{ "source": "/cheat-codes", "destination": "/cheat-codes.html" }]
   },
   "firestore": {
