@@ -14,9 +14,13 @@ are tested against the local database emulator. No sign-in or project is used.
     node site.js
     firebase emulators:start --only auth,firestore,hosting --project demo-gta6
 
-Then open `http://127.0.0.1:5055/?emulator`.
+Then open `http://127.0.0.1:5055/?emulator`, or `/cheat-codes?emulator` for the cheat list.
 
 ## Publishing
+
+`site.js` builds the published folder. It writes the cheats into one page for each of the two
+addresses in `pages.js`, and adds `sitemap.xml` and `robots.txt`. It also publishes a Google
+Search Console ownership file (`google….html`) kept beside it.
 
 `firebase deploy --only hosting,firestore:rules` publishes the page and the access rules to
 the project named in `.firebaserc`; `config.js` names the same one. Stay on the free Spark

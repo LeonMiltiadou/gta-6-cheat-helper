@@ -1,7 +1,10 @@
 {
   "hosting": {
     "public": ".site",
-    "predeploy": "node site.js"
+    "predeploy": "node site.js",
+    "trailingSlash": false,
+    "redirects": [{ "source": "/cheat-codes.html", "destination": "/cheat-codes", "type": 301 }],
+    "rewrites": [{ "source": "/cheat-codes", "destination": "/cheat-codes.html" }]
   },
   "firestore": {
     "rules": "firestore.rules"

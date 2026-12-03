@@ -55,15 +55,28 @@ h1 {
 .warning { border-style: solid; font-weight: 700; }
 
 .views { display: flex; margin: 18px 0 12px; }
-.views button {
+.views a {
+  display: flex;
   flex: 0 1 180px;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 9px 12px;
   background: #fff;
   border: 2px solid var(--ink);
+  color: var(--ink);
   font-weight: 700;
+  text-decoration: none;
 }
-.views button + button { border-left: 0; }
+.views a + a { border-left: 0; }
+.views a[aria-current] { background: var(--ink); color: #fff; }
+
+/* The cheats written into the published pages, for readers that run no scripts. */
+.js .plain { display: none; }
+.plain { margin-top: 18px; }
+.plain a { color: var(--ink); font-weight: 700; }
+.plain ol > li { margin-top: 12px; padding: 14px 18px; background: #fff; }
+.plain ul { margin-top: 6px; }
 
 .account { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; }
 .account button { min-height: 36px; padding: 4px 12px; background: #fff; border: 2px solid var(--ink); border-radius: 4px; font-weight: 700; }

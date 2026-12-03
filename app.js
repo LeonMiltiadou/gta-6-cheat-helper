@@ -1,7 +1,8 @@
 "use strict";
 
 (() => {
-  const { cheats, ranks, path, includes, alsoTicks, scene, banner, sync } = window.GTA6;
+  const { cheats, ranks, path, pages, arrowGroups, arrowWords, includes, alsoTicks, scene, banner, sync }
+    = window.GTA6;
 
   const CATEGORIES = [
     ["Player", "Player", "#1667a8"],
@@ -32,7 +33,10 @@
   const status = document.getElementById("status");
   const undo = document.getElementById("undo");
   const storageWarning = document.getElementById("storage-warning");
-  const viewButtons = [...document.querySelectorAll("[data-view]")];
+  const viewLinks = [...document.querySelectorAll("[data-view]")];
+  // Opened from disk there is one file and no second address to go to.
+  const served = /^https?:$/.test(location.protocol);
+  const viewHere = () => served && location.pathname === pages.cheats.address ? "cheats" : "path";
 
   function load(key) {
     try {
@@ -73,7 +77,7 @@
       ({ id: category, label, test: (c) => c.category === category })),
   ];
 
-  let view = "path";
+  let view = viewHere();
   let active = filters[0];
   let order = ORDERS[0];
   // The ticks as they were before the last press, kept for Undo.
@@ -104,11 +108,9 @@
   }
 
   function arrows(code) {
-    const groups = [];
-    for (let i = 0; i < code.length; i += 4) groups.push(code.slice(i, i + 4));
     return element("div", { className: "arrows" },
-      hiddenText(`Arrows: ${groups.map((group) => group.join(", ")).join("; ")}.`),
-      ...groups.map((group) => element("span", { className: "group" },
+      hiddenText(arrowWords(code)),
+      ...arrowGroups(code).map((group) => element("span", { className: "group" },
         ...group.map((direction) =>
           icon("arrow", "0 0 20 20", "M10 2l7 8h-4.4v8H7.4v-8H3z", ROTATION[direction])))));
   }
@@ -265,13 +267,27 @@
     ({ filter, button: choice(filterBar, filter.label, () => { active = filter; }) }));
   const orderButtons = ORDERS.map((option) =>
     ({ option, button: choice(orderBar, option.label, () => { order = option; }) }));
-  for (const button of viewButtons) {
-    button.addEventListener("click", () => {
-      view = button.dataset.view;
-      said = "";
+  // The query stays: the local sign-in trial is switched on by it.
+  function go(next) {
+    if (served && next !== view) history.pushState(null, "", pages[next].address + location.search);
+    view = next;
+    said = "";
+  }
+  for (const link of viewLinks) {
+    if (!served) link.setAttribute("href", "");
+    link.addEventListener("click", (event) => {
+      // A press meant to open a new tab or window is left to the browser.
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      go(link.dataset.view);
       update();
     });
   }
+  window.addEventListener("popstate", () => {
+    view = viewHere();
+    said = "";
+    update();
+  });
 
   function reveal(node) {
     node.scrollIntoView();
@@ -279,9 +295,8 @@
   }
 
   function showCode(id) {
-    view = "cheats";
+    go("cheats");
     active = filters[0];
-    said = "";
     update();
     reveal(cards.find((c) => c.cheat.id === id).node);
   }
@@ -297,7 +312,7 @@
     // The Undo button is gone now; keep keyboard users at the tick it took back.
     const shownIn = view === "path" ? stops : list;
     const box = shownIn.querySelector(`input[data-id="${pressed}"]`);
-    if (box.closest("[hidden]")) viewButtons.find((b) => b.dataset.view === view).focus();
+    if (box.closest("[hidden]")) viewLinks.find((link) => link.dataset.view === view).focus();
     else box.focus({ preventScroll: true });
   });
 
@@ -328,7 +343,11 @@
       jump.className = done[i] ? "done" : i === next ? "next" : "";
     });
 
-    for (const button of viewButtons) button.setAttribute("aria-pressed", button.dataset.view === view);
+    for (const link of viewLinks) {
+      if (link.dataset.view === view) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    document.title = pages[view].title;
     for (const { filter, button } of filterButtons) {
       button.textContent = `${filter.label} ${cheats.filter(filter.test).length}`;
       button.setAttribute("aria-pressed", filter === active);
@@ -378,5 +397,6 @@
 
   document.getElementById("lead").prepend(banner());
   document.getElementById("views").hidden = false;
+  document.querySelector(".plain")?.remove();
   update();
 })();
