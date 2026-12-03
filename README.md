@@ -1,7 +1,7 @@
 # GTA 6 cheat codes
 
-An unofficial fan page, not linked to Rockstar Games. Open `index.html` from disk and it
-works with no install or network. Published on Firebase, it also has a Sign in button:
+An unofficial fan page, not linked to Rockstar Games. It is under the MIT license.
+Open `index.html` from disk and it works with no install or network. Published on Firebase, it also has a Sign in button:
 signing in with Google saves stars and ticks, and the account menu switches accounts, signs
 out, clears a shared device or deletes the account. The sign-in code is fetched only when
 someone opens the Sign in box, or when the device was left signed in.
