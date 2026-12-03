@@ -21,6 +21,21 @@
       }
       return { uid, saved: false, pending };
     },
+    // A signed-out device remembers whose account it last saved to, and in "since" what
+    // has changed after the sign-out.
+    away(account) {
+      const since = account.since ?? Object.fromEntries(FIELDS.map((field) => [field, {}]));
+      return { ...account, since };
+    },
+    // The same person carries on and sends only what changed. Anyone else gets what was
+    // ticked since the sign-out, never the earlier person's ticks.
+    back(account, uid) {
+      const { since, ...same } = account;
+      if (account.uid === uid) return same;
+      const ticked = FIELDS.map((field) =>
+        [field, Object.keys(since?.[field] ?? {}).filter((id) => since[field][id])]);
+      return this.first(uid, Object.fromEntries(ticked));
+    },
     // What the device shows: the saved ids, with the pending changes on top.
     overlay(saved, pending) {
       const ids = new Set(saved);
@@ -29,6 +44,15 @@
         else ids.delete(id);
       }
       return ids;
+    },
+    // A confirmed save settles what it carried. A change made since it left stays pending.
+    settle(pending, sent) {
+      const left = {};
+      for (const field of FIELDS) {
+        left[field] = Object.fromEntries(Object.entries(pending[field])
+          .filter(([id, wanted]) => sent[field][id] !== wanted));
+      }
+      return left;
     },
     waiting: (account) => FIELDS.some((field) => Object.keys(account.pending[field]).length),
   };

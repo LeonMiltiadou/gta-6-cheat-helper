@@ -22,17 +22,21 @@
   const box = document.getElementById("account");
   const line = document.getElementById("account-line");
   const signIn = document.getElementById("sign-in");
+  const emailNote = document.getElementById("email-note");
   const signOutButton = document.getElementById("sign-out");
   const remove = document.getElementById("delete-saved");
 
   // Which account this device saves to, and what it still has to send. Read from storage
   // each time so two open tabs do not overwrite each other's pending changes.
   let held = null;
+  // Once storage refuses a write, what it holds is out of date and memory is the record.
+  let unwritable = false;
   function read() {
+    if (unwritable) return held;
     try {
       held = JSON.parse(localStorage.getItem(KEY));
     } catch {
-      // The copy in memory stands in; app.js already warns that nothing will be kept.
+      // Storage that cannot be read leaves the copy in memory; app.js warns about storage.
     }
     return held;
   }
@@ -42,7 +46,7 @@
       if (account) localStorage.setItem(KEY, JSON.stringify(account));
       else localStorage.removeItem(KEY);
     } catch {
-      // As above.
+      unwritable = true;
     }
   }
 
@@ -50,8 +54,8 @@
   let loadFailed = false;
   let user = null;
   let stopListening = () => {};
-  // field/id, or "first", mapped to the newest write sent for it and not yet answered.
-  const sent = new Map();
+  // The one save sent and not yet answered. Changes made meanwhile wait in pending.
+  let saving = null;
   let current = false; // the last thing heard came from the server
   let refused = false;
   let slow = false;
@@ -64,13 +68,13 @@
 
   function mine() {
     const account = read();
-    return user && account?.uid === user.uid ? account : null;
+    return user && account?.uid === user.uid && !account.since ? account : null;
   }
 
   function render() {
     if (!firebase && !loadFailed) return;
     const account = read();
-    const waiting = Boolean(account && sync.waiting(account));
+    const waiting = Boolean(user && account && sync.waiting(account));
     const unsettled = Boolean(user) && (waiting || !current || deleting);
     if (!unsettled) {
       clearTimeout(slowTimer);
@@ -103,7 +107,7 @@
     }
     // Rewriting the same words would make a screen reader say them again.
     if (line.textContent !== text) line.textContent = text;
-    signIn.hidden = loadFailed || Boolean(user);
+    signIn.hidden = emailNote.hidden = loadFailed || Boolean(user);
     signOutButton.hidden = remove.hidden = !user;
     remove.disabled = deleting;
     box.hidden = false;
@@ -119,75 +123,67 @@
   // The record was deleted from another device, so this one must not write it back.
   function gone() {
     note = "Your saved progress was deleted. Ticks stay on this device.";
-    leave();
+    leave(unsaved());
   }
 
-  function leave() {
-    write(null);
+  // With the record gone, the device's ticks are still this person's, none of them saved.
+  const unsaved = () => sync.first(user.uid, progress.all());
+
+  function leave(account) {
+    write(sync.away(account));
     firebase.signOut(firebase.auth).catch(failed);
-  }
-
-  function track(keys, request, confirm) {
-    const ticket = Symbol();
-    for (const key of keys) sent.set(key, ticket);
-    const owner = user.uid;
-    request.then(() => {
-      const account = read();
-      // A later write for the same id is still on its way, so that id stays pending.
-      const latest = keys.filter((key) => sent.get(key) === ticket);
-      for (const key of latest) sent.delete(key);
-      if (account?.uid !== owner) return;
-      confirm(account, latest);
-      write(account);
-      refused = false;
-      send();
-      render();
-    }, (error) => {
-      for (const key of keys) if (sent.get(key) === ticket) sent.delete(key);
-      const account = read();
-      if (account?.uid !== owner || user?.uid !== owner) return;
-      if (error.code === "not-found" && account.saved) gone();
-      else failed();
-    });
   }
 
   function send() {
     const account = mine();
-    if (!account || deleting) return;
-    const { arrayUnion, arrayRemove, setDoc, updateDoc } = firebase;
+    if (!account || deleting || saving) return;
+    if (account.saved && !sync.waiting(account)) return;
+    const { arrayUnion, arrayRemove, setDoc, writeBatch } = firebase;
+    const sending = structuredClone(account.pending);
+    const ids = (field, wanted) => Object.keys(sending[field]).filter((id) => sending[field][id] === wanted);
+    let request;
     // Only the first save may create the record; later ones fail if it has been deleted.
     if (!account.saved) {
-      if (sent.has("first")) return;
-      const adds = {};
       const data = {};
       for (const field of sync.FIELDS) {
-        adds[field] = Object.keys(account.pending[field]).filter((id) => account.pending[field][id]);
-        if (adds[field].length) data[field] = arrayUnion(...adds[field]);
+        // Removals wait for the next save: one write cannot both add to and remove from a list.
+        for (const id of ids(field, false)) delete sending[field][id];
+        if (ids(field, true).length) data[field] = arrayUnion(...ids(field, true));
       }
-      track(["first"], setDoc(record(), data, { merge: true }), (now) => {
-        now.saved = true;
-        for (const field of sync.FIELDS) {
-          for (const id of adds[field]) if (now.pending[field][id]) delete now.pending[field][id];
+      request = setDoc(record(), data, { merge: true });
+    } else {
+      const batch = writeBatch(firebase.db);
+      for (const field of sync.FIELDS) {
+        for (const wanted of [true, false]) {
+          if (!ids(field, wanted).length) continue;
+          batch.update(record(), { [field]: (wanted ? arrayUnion : arrayRemove)(...ids(field, wanted)) });
         }
-      });
-      return;
-    }
-    for (const field of sync.FIELDS) {
-      for (const wanted of [true, false]) {
-        const ids = Object.keys(account.pending[field]).filter((id) =>
-          account.pending[field][id] === wanted && !sent.has(`${field}/${id}/${wanted}`));
-        if (!ids.length) continue;
-        for (const id of ids) sent.delete(`${field}/${id}/${!wanted}`);
-        const keys = ids.map((id) => `${field}/${id}/${wanted}`);
-        const change = (wanted ? arrayUnion : arrayRemove)(...ids);
-        track(keys, updateDoc(record(), { [field]: change }), (now, latest) => {
-          for (const key of latest) {
-            const id = key.split("/")[1];
-            if (now.pending[field][id] === wanted) delete now.pending[field][id];
-          }
-        });
       }
+      request = batch.commit();
     }
+
+    const ticket = Symbol();
+    const owner = user.uid;
+    saving = ticket;
+    request.then(() => {
+      if (saving !== ticket) return;
+      saving = null;
+      const now = read();
+      if (now?.uid !== owner) return;
+      now.saved = true;
+      now.pending = sync.settle(now.pending, sending);
+      write(now);
+      refused = false;
+      send();
+      render();
+    }, (error) => {
+      if (saving !== ticket) return;
+      saving = null;
+      const now = read();
+      if (now?.uid !== owner) return;
+      if (error.code === "not-found" && now.saved) gone();
+      else failed();
+    });
   }
 
   function listen() {
@@ -219,14 +215,24 @@
   function signedIn(next) {
     stopListening();
     stopListening = () => {};
-    sent.clear();
+    saving = null;
     current = refused = deleting = false;
     user = next;
+    const account = read();
     if (!user) {
-      write(null);
+      if (account) write(sync.away(account));
     } else {
       note = "";
-      if (!mine()) write(sync.first(user.uid, progress.all()));
+      if (!account) {
+        write(sync.first(user.uid, progress.all()));
+      } else {
+        const resumed = sync.back(account, user.uid);
+        write(resumed);
+        // Someone else's ticks leave the screen before this person's saved ones arrive.
+        if (account.uid !== user.uid) {
+          for (const field of sync.FIELDS) progress.replace(field, new Set(Object.keys(resumed.pending[field])));
+        }
+      }
       listen();
       send();
     }
@@ -238,6 +244,7 @@
     const account = read();
     if (account) {
       Object.assign(account.pending[field], changed);
+      if (account.since) Object.assign(account.since[field], changed);
       write(account);
       send();
     }
@@ -260,7 +267,7 @@
 
   signOutButton.addEventListener("click", () => {
     note = "";
-    leave();
+    leave(read() ?? unsaved());
     signIn.hidden = false;
     signIn.focus();
   });
@@ -277,7 +284,7 @@
     render();
     firebase.deleteDoc(record()).then(() => {
       note = "Your saved progress is deleted. Ticks stay on this device.";
-      leave();
+      leave(unsaved());
       signIn.hidden = false;
       signIn.focus();
     }, () => {
