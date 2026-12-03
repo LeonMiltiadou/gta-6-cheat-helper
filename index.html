@@ -3,35 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="light">
 <title>GTA 6 cheat codes</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
-  <header>
-    <h1>GTA 6 cheat codes</h1>
-    <p class="muted" id="checked"></p>
-  </header>
+  <header class="lead" id="lead"><h1>GTA 6 cheat codes</h1></header>
 
-  <label for="search" class="hidden-text">Search cheats</label>
-  <input type="search" id="search" placeholder="Search by name, effect or challenge" autocomplete="off">
+  <div class="wrap">
+    <section class="how" aria-label="How to enter a code">
+      <p>To enter a code: D-pad Up for the phone, hold L1 (LB), press R1 (RB), then the arrows. PS5 and Xbox use the same arrows.</p>
+      <p>Finish the story and the cheat's own challenge first. Using a cheat stops saving, trophies and achievements until you quit and reload. So money, weapons and vehicles from cheats last for that session only.</p>
+    </section>
 
-  <div class="filters" id="filters" role="group" aria-label="Filter cheats"></div>
+    <noscript><p class="warning">This page needs JavaScript to list the cheats.</p></noscript>
+    <p class="warning" id="storage-warning" role="alert" hidden>This browser will not keep your favourites and unlocked ticks. They will be lost when you close or reload the page.</p>
 
-  <section class="panel how" aria-label="How to enter a code">
-    <p>To enter a code: D-pad Up for the phone, hold L1 (LB), press R1 (RB), then the arrows. PS5 and Xbox use the same arrows.</p>
-    <p class="muted">Finish the story and the cheat's own challenge first. Using a cheat stops saving, trophies and achievements until you quit and reload.</p>
-  </section>
-
-  <p class="panel warning" id="storage-warning" role="alert" hidden>This browser will not keep your favourites and unlocked ticks. They will be lost when you close or reload the page.</p>
-
-  <p class="muted" id="status" role="status"></p>
-  <ul class="cheats" id="cheats"></ul>
-  <noscript><p class="panel warning">This page needs JavaScript to list the cheats.</p></noscript>
+    <div class="views" id="views" role="group" aria-label="View" hidden>
+      <button type="button" data-view="path">Unlock path</button>
+      <button type="button" data-view="cheats">Cheat list</button>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="Filter cheats" hidden></div>
+    <div class="by" id="by" role="group" aria-label="Rank the cheats by" hidden><span>Best first by:</span></div>
+    <div class="state">
+      <p id="status" role="status"></p>
+      <button type="button" id="undo" hidden>Undo</button>
+    </div>
+    <nav class="route" id="route" aria-label="Stops"></nav>
+    <ol class="path" id="path"></ol>
+    <ul class="cheats" id="cheats" hidden></ul>
+  </div>
 </main>
 <script src="codes.js"></script>
+<script src="ranks.js"></script>
+<script src="path.js"></script>
+<script src="scenes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,31 +1,38 @@
 "use strict";
 
 (() => {
-  const { readOn, sources, cheats } = window.GTA6;
+  const { cheats, ranks, path, includes, alsoTicks, scene, banner } = window.GTA6;
 
   const CATEGORIES = [
-    ["Player", "Player"],
-    ["Combat", "Combat"],
-    ["Vehicle", "Vehicles"],
-    ["Environment", "World"],
-    ["Screen filter", "Screen filters"],
+    ["Player", "Player", "#1667a8"],
+    ["Combat", "Combat", "#c22a2a"],
+    ["Vehicle", "Vehicles", "#16794f"],
+    ["Environment", "World", "#8a5a12"],
+    ["Screen filter", "Screen filters", "#7a3aa0"],
   ];
-  const categoryLabel = new Map(CATEGORIES);
-  const EXTRA_WORDS = { "250-000": "money cash" };
+  const colour = new Map(CATEGORIES.map(([category, , c]) => [category, c]));
   const ROTATION = { up: 0, right: 90, down: 180, left: 270 };
-  const MONTHS = ["January", "February", "March", "April", "May", "June", "July",
-    "August", "September", "October", "November", "December"];
+  const LOOK_ONLY = "It changes only how the game looks.";
 
-  const search = document.getElementById("search");
+  const byId = new Map(cheats.map((cheat) => [cheat.id, cheat]));
+  const rated = new Map(ranks.map(([id, fun, useful, words], i) =>
+    [id, { place: i + 1, fun, useful, words }]));
+  // Equal scores keep the order of the full ranking.
+  const ORDERS = [
+    { id: "both", label: "Fun and useful", key: (r) => r.place },
+    { id: "fun", label: "Fun", key: (r) => r.place - 100 * r.fun },
+    { id: "useful", label: "Useful", key: (r) => r.place - 100 * r.useful },
+  ];
+
   const list = document.getElementById("cheats");
+  const stops = document.getElementById("path");
+  const route = document.getElementById("route");
+  const filterBar = document.getElementById("filters");
+  const orderBar = document.getElementById("by");
   const status = document.getElementById("status");
+  const undo = document.getElementById("undo");
   const storageWarning = document.getElementById("storage-warning");
-
-  // Parsed by hand: Date would shift a bare day across time zones.
-  function longDate(iso) {
-    const [year, month, day] = iso.split("-").map(Number);
-    return `${day} ${MONTHS[month - 1]} ${year}`;
-  }
+  const viewButtons = [...document.querySelectorAll("[data-view]")];
 
   function load(key) {
     try {
@@ -56,9 +63,15 @@
       empty: "Nothing ticked yet. Tick Unlocked on a cheat to list it here." },
     ...CATEGORIES.map(([category, label]) =>
       ({ id: category, label, test: (c) => c.category === category })),
-    { id: "guides", label: "3+ guides", test: (c) => c.sources.length >= 3 },
   ];
+
+  let view = "path";
   let active = filters[0];
+  let order = ORDERS[0];
+  // The ticks as they were before the last press, kept for Undo.
+  let before = null;
+  let pressed = null;
+  let said = "";
 
   function element(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -67,16 +80,18 @@
     return node;
   }
 
-  function icon(className, viewBox, path, rotation) {
+  const hiddenText = (text) => element("span", { className: "hidden-text" }, text);
+
+  function icon(className, viewBox, shape, rotation) {
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("class", className);
     svg.setAttribute("viewBox", viewBox);
     svg.setAttribute("aria-hidden", "true");
-    const shape = document.createElementNS(NS, "path");
-    shape.setAttribute("d", path);
-    if (rotation !== undefined) shape.setAttribute("transform", `rotate(${rotation} 10 10)`);
-    svg.append(shape);
+    const node = document.createElementNS(NS, "path");
+    node.setAttribute("d", shape);
+    if (rotation !== undefined) node.setAttribute("transform", `rotate(${rotation} 10 10)`);
+    svg.append(node);
     return svg;
   }
 
@@ -84,125 +99,259 @@
     const groups = [];
     for (let i = 0; i < code.length; i += 4) groups.push(code.slice(i, i + 4));
     return element("div", { className: "arrows" },
-      element("span", { className: "hidden-text" },
-        `Arrows: ${groups.map((group) => group.join(", ")).join("; ")}.`),
+      hiddenText(`Arrows: ${groups.map((group) => group.join(", ")).join("; ")}.`),
       ...groups.map((group) => element("span", { className: "group" },
         ...group.map((direction) =>
-          icon("arrow", "0 0 20 20", "M10 16.4V4M4.4 9.6L10 4l5.6 5.6", ROTATION[direction])))));
+          icon("arrow", "0 0 20 20", "M10 2l7 8h-4.4v8H7.4v-8H3z", ROTATION[direction])))));
   }
 
-  function guideLink(id) {
-    const { name, url, updated } = sources[id];
-    return [
-      element("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, name),
-      `, updated ${longDate(updated)}`,
-    ];
+  function score(cheat) {
+    const { place, fun, useful } = rated.get(cheat.id);
+    const number = element("span", { textContent: place });
+    const bar = (label, value) => {
+      const blocks = element("i");
+      blocks.style.setProperty("--v", value);
+      return element("span", { className: "score" },
+        `${label} ${value}`, hiddenText(" out of 5"), blocks);
+    };
+    return element("p", { className: "scores" },
+      element("b", { className: "rank" }, "No. ", number), " ",
+      bar("Fun", fun), " ", bar("Useful", useful));
   }
 
-  function toggle(set, key, id, on) {
-    if (on) set.add(id);
-    else set.delete(id);
-    save(key, set);
+  function names(ids) {
+    return ids.length > 3 ? `${ids.length} cheats` : ids.map((id) => byId.get(id).name).join(" and ");
+  }
+
+  function linked(id) {
+    const ids = includes(id);
+    if (!ids.length) return [];
+    // Only the Lazer includes more than a running total holds.
+    const what = ids.length > 3 ? `the ${ids.length} challenge list cheats` : names(ids);
+    return [element("p", { className: "also" }, `Also ticks ${what}.`)];
+  }
+
+  function tickBox(cheat, ...label) {
+    const box = element("input", { type: "checkbox" });
+    box.dataset.id = cheat.id;
+    box.addEventListener("change", () => tick(cheat.id, box));
+    return element("label", { className: "tick" }, box, ...label);
+  }
+
+  // A tick fills in what it includes; unticking changes only the one cheat.
+  function tick(id, box) {
+    before = new Set(unlocked);
+    pressed = id;
+    said = "";
+    if (box.checked) {
+      const filled = alsoTicks(id).filter((other) => !unlocked.has(other));
+      for (const other of [id, ...filled]) unlocked.add(other);
+      if (filled.length) said = ` Also ticked ${names(filled)}.`;
+    } else {
+      unlocked.delete(id);
+    }
+    save("gta6-unlocked", unlocked);
+    update(box);
   }
 
   function card(cheat) {
     const star = element("button", { type: "button", className: "star" },
-      icon("", "0 0 22 22",
-        "M11 1.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L11 16.5l-5.9 3.2 1.2-6.6L1.5 8.5l6.6-.9z"));
-    star.firstChild.setAttribute("width", "24");
-    star.firstChild.setAttribute("height", "24");
+      icon("", "0 0 22 22", "M11 3.5l2.2 4.6 5 .7-3.6 3.5.9 5L11 14.9l-4.5 2.4.9-5L3.8 8.8l5-.7z"));
     star.setAttribute("aria-label", `Favourite ${cheat.name}`);
-    star.setAttribute("aria-pressed", favourites.has(cheat.id));
     star.addEventListener("click", () => {
-      const on = !favourites.has(cheat.id);
-      toggle(favourites, "gta6-favourites", cheat.id, on);
-      star.setAttribute("aria-pressed", on);
+      if (favourites.has(cheat.id)) favourites.delete(cheat.id);
+      else favourites.add(cheat.id);
+      save("gta6-favourites", favourites);
+      said = "";
       update(star);
     });
 
-    const box = element("input", { type: "checkbox", checked: unlocked.has(cheat.id) });
-    box.addEventListener("change", () => {
-      toggle(unlocked, "gta6-unlocked", cheat.id, box.checked);
-      update(box);
-    });
-
-    const count = cheat.sources.length;
-    const more = element("div", { className: "more" },
-      element("label", { className: "unlocked" }, box, "Unlocked",
-        element("span", { className: "hidden-text" }, `: ${cheat.name}`)),
-      element("details", {},
-        element("summary", {}, `In ${count} guides`),
-        element("ul", {},
-          ...cheat.sources.map((id) => element("li", {}, ...guideLink(id))))));
-
-    for (const [id, code] of Object.entries(cheat.printedDifferently ?? {})) {
-      more.append(element("details", {},
-        element("summary", {}, `${sources[id].name} prints this one differently`),
-        arrows(code),
-        element("p", { className: "muted" },
-          "The arrows at the top are the ones the other guides share. This version is from ",
-          ...guideLink(id), ".")));
-    }
-    if (cheat.unlockNote) more.append(element("p", { className: "note" }, cheat.unlockNote));
-
-    const node = element("li", { className: "cheat" },
-      star,
+    const mark = element("span", { className: "mark" }, "Unlocked");
+    mark.setAttribute("aria-hidden", "true");
+    const scores = score(cheat);
+    const node = element("li", { className: "cheat", tabIndex: -1 },
+      scene(cheat.id, cheat.category), mark, star,
       element("div", { className: "info" },
         element("h2", {}, cheat.name),
-        element("p", { className: "muted" }, cheat.effect),
-        element("p", { className: "muted" }, `Unlock: ${cheat.unlock}`)),
+        element("p", {}, `${cheat.effect} ${rated.get(cheat.id).words ?? LOOK_ONLY}`),
+        scores,
+        element("p", {}, `Unlock: ${cheat.unlock}`),
+        ...linked(cheat.id)),
       arrows(cheat.code),
-      more);
+      element("div", { className: "more" },
+        tickBox(cheat, "Unlocked", hiddenText(`: ${cheat.name}`))));
+    node.dataset.id = cheat.id;
+    node.style.setProperty("--c", colour.get(cheat.category));
+    return { cheat, node, star, mark, number: scores.querySelector(".rank span") };
+  }
 
-    const text = [cheat.name, cheat.effect, cheat.category, categoryLabel.get(cheat.category),
-      cheat.unlock, EXTRA_WORDS[cheat.id] ?? ""].join(" ").toLowerCase();
-    return { cheat, node, text };
+  // A vehicle's published effect only says that it spawns, so show what the vehicle is.
+  function gets(cheat) {
+    const { words } = rated.get(cheat.id);
+    if (!words) return cheat.effect;
+    return cheat.category === "Vehicle" ? words : `${cheat.effect} ${words}`;
+  }
+
+  function stop([title, act, five, runs, feeds], index) {
+    const ids = runs.flatMap((run) => run[2]);
+    const best = ids.map((id) => byId.get(id))
+      .sort((a, b) => rated.get(a.id).place - rated.get(b.id).place)[0];
+    const say = element("div", { className: "say" },
+      element("p", { className: "stamp" },
+        element("span", {}, "Stop"), " ", element("b", {}, `${index + 1}`)),
+      element("h2", {}, title),
+      element("p", { className: "best" }, "Best reward: ", element("b", {}, best.name),
+        `, number ${rated.get(best.id).place} of ${cheats.length}.`),
+      element("p", {}, act),
+      ...(five ? [element("p", {}, `First five on the list: ${five}.`)] : []),
+      ...feeds.map(([later, challenges]) =>
+        element("p", { className: "feed" }, `Can also count in stop ${later}: ${challenges}.`)),
+      element("div", { className: "picture" }, scene(best.id, best.category)));
+
+    const rows = (id) => {
+      const cheat = byId.get(id);
+      const go = element("button", { type: "button", className: "go" },
+        "Code", hiddenText(` for ${cheat.name}`));
+      go.addEventListener("click", () => showCode(id));
+      return element("li", {},
+        tickBox(cheat, element("b", {}, cheat.name)),
+        go,
+        element("div", { className: "about" },
+          element("p", {}, gets(cheat)),
+          element("p", {}, `Unlock: ${cheat.unlock}`),
+          score(cheat),
+          ...linked(id)));
+    };
+
+    const node = element("li", { className: "stop", tabIndex: -1 }, say,
+      element("div", { className: "runs" }, ...runs.map(([kind, label, members]) =>
+        element("div", { className: kind ? "run total" : "run" },
+          ...(label ? [element("p", { className: "label" },
+            `${kind ? "One running total: " : ""}${label}`)] : []),
+          element("ul", {}, ...members.map(rows))))));
+
+    const jump = element("button", { type: "button" }, `${index + 1}`);
+    jump.setAttribute("aria-label", `Stop ${index + 1}, ${title}`);
+    jump.addEventListener("click", () => reveal(node));
+    return { title, ids, node, jump };
   }
 
   const cards = cheats.map(card);
+  const stages = path.map(stop);
   list.append(...cards.map((c) => c.node));
+  stops.append(...stages.map((s) => s.node));
+  route.append(...stages.map((s) => s.jump));
 
-  const buttons = filters.map((filter) => {
-    const button = element("button", { type: "button" });
+  function choice(bar, label, choose) {
+    const button = element("button", { type: "button" }, label);
     button.addEventListener("click", () => {
-      active = filter;
+      choose();
+      said = "";
       update();
     });
-    return { filter, button };
+    bar.append(button);
+    return button;
+  }
+
+  const filterButtons = filters.map((filter) =>
+    ({ filter, button: choice(filterBar, filter.label, () => { active = filter; }) }));
+  const orderButtons = ORDERS.map((option) =>
+    ({ option, button: choice(orderBar, option.label, () => { order = option; }) }));
+  for (const button of viewButtons) {
+    button.addEventListener("click", () => {
+      view = button.dataset.view;
+      said = "";
+      update();
+    });
+  }
+
+  function reveal(node) {
+    node.scrollIntoView();
+    node.focus({ preventScroll: true });
+  }
+
+  function showCode(id) {
+    view = "cheats";
+    active = filters[0];
+    said = "";
+    update();
+    reveal(cards.find((c) => c.cheat.id === id).node);
+  }
+
+  undo.addEventListener("click", () => {
+    unlocked.clear();
+    for (const id of before) unlocked.add(id);
+    save("gta6-unlocked", unlocked);
+    before = null;
+    said = " The last tick was undone.";
+    update();
+    // The Undo button is gone now; keep keyboard users at the tick it took back.
+    const shownIn = view === "path" ? stops : list;
+    const box = shownIn.querySelector(`input[data-id="${pressed}"]`);
+    if (box.closest("[hidden]")) viewButtons.find((b) => b.dataset.view === view).focus();
+    else box.focus({ preventScroll: true });
   });
-  document.getElementById("filters").append(...buttons.map((b) => b.button));
 
   function update(changed) {
-    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
-    const focusedAt = cards.findIndex((c) => c.node.contains(changed));
+    const onPath = view === "path";
+    const sorted = [...cards].sort((a, b) =>
+      order.key(rated.get(a.cheat.id)) - order.key(rated.get(b.cheat.id)));
+    const focusedAt = sorted.findIndex((c) => c.node.contains(changed));
     let shown = 0;
-    for (const { cheat, node, text } of cards) {
-      node.hidden = !(active.test(cheat) && words.every((word) => text.includes(word)));
+    sorted.forEach(({ cheat, node, star, mark, number }, i) => {
+      // Moving a node drops its focus, so move only the ones that are out of place.
+      if (list.children[i] !== node) list.insertBefore(node, list.children[i]);
+      number.textContent = i + 1;
+      star.setAttribute("aria-pressed", favourites.has(cheat.id));
+      mark.hidden = !unlocked.has(cheat.id);
+      node.hidden = !active.test(cheat);
       if (!node.hidden) shown += 1;
+    });
+    for (const box of document.querySelectorAll("input[data-id]")) {
+      box.checked = unlocked.has(box.dataset.id);
     }
 
-    for (const { filter, button } of buttons) {
+    const done = stages.map((s) => s.ids.every((id) => unlocked.has(id)));
+    const next = done.indexOf(false);
+    stages.forEach(({ node, jump }, i) => {
+      node.classList.toggle("done", done[i]);
+      node.classList.toggle("next", i === next);
+      jump.className = done[i] ? "done" : i === next ? "next" : "";
+    });
+
+    for (const button of viewButtons) button.setAttribute("aria-pressed", button.dataset.view === view);
+    for (const { filter, button } of filterButtons) {
       button.textContent = `${filter.label} ${cheats.filter(filter.test).length}`;
       button.setAttribute("aria-pressed", filter === active);
     }
+    for (const { option, button } of orderButtons) button.setAttribute("aria-pressed", option === order);
 
-    if (shown) status.textContent = `Showing ${shown} of ${cheats.length} cheats`;
-    else if (!words.length && active.empty) status.textContent = active.empty;
-    else status.textContent = "No published cheat matches this search.";
+    route.hidden = stops.hidden = !onPath;
+    filterBar.hidden = orderBar.hidden = list.hidden = onPath;
+    undo.hidden = !before;
+
+    let line;
+    if (onPath) {
+      const count = cheats.filter((c) => unlocked.has(c.id)).length;
+      const ahead = next < 0 ? "Every stop is done." : `Next is stop ${next + 1}: ${stages[next].title}.`;
+      line = `${count} of ${cheats.length} unlocked. ${ahead}`;
+    } else {
+      line = shown ? `Showing ${shown} of ${cheats.length} cheats.` : active.empty;
+    }
+    status.textContent = line + said;
 
     // Unticking inside Favourites or Unlocked hides the focused control; keep keyboard users in the list.
-    if (focusedAt >= 0 && cards[focusedAt].node.hidden) {
-      const next = cards.slice(focusedAt + 1).find((c) => !c.node.hidden)
-        ?? cards.slice(0, focusedAt).findLast((c) => !c.node.hidden);
-      const target = next
-        ? next.node.querySelector(changed.matches(".star") ? ".star" : "input")
-        : buttons.find((b) => b.filter === active).button;
+    if (focusedAt >= 0 && sorted[focusedAt].node.hidden) {
+      const near = sorted.slice(focusedAt + 1).find((c) => !c.node.hidden)
+        ?? sorted.slice(0, focusedAt).findLast((c) => !c.node.hidden);
+      const target = near
+        ? near.node.querySelector(changed.matches(".star") ? ".star" : "input")
+        : filterButtons.find((b) => b.filter === active).button;
       target.focus();
     }
   }
 
-  document.getElementById("checked").textContent =
-    `${cheats.length} codes, checked ${longDate(readOn)}`;
-  search.addEventListener("input", () => update());
+  document.getElementById("lead").prepend(banner());
+  document.getElementById("views").hidden = false;
   update();
 })();
